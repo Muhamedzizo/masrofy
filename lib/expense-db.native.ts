@@ -4,26 +4,33 @@ import type { BalanceEvent, SalaryRule } from "@/lib/wallet-model";
 export type PaymentSource = string;
 export type ExpenseStatus = "pending" | "confirmed";
 export type ExpenseOrigin = "manual" | "notification";
+export type TransactionDirection = "outgoing" | "incoming";
 
 export type Expense = {
   id: string;
   amountPiasters: number;
   occurredAt: number;
   source: PaymentSource;
+  direction?: TransactionDirection;
   description: string;
   categoryId: string;
   status: ExpenseStatus;
   origin: ExpenseOrigin;
   sourceEventId?: string;
+  possibleDuplicate?: boolean;
 };
 
 export type NotificationCandidate = {
   id: string;
   source: string;
+  direction?: TransactionDirection;
   amountPiasters: number;
   timestamp: number;
   description?: string;
+  possibleDuplicate?: boolean;
 };
+
+type ExpenseRow = Omit<Expense, "possibleDuplicate"> & { possibleDuplicate: number };
 
 const DATABASE_NAME = "masrofy.db";
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -59,10 +66,12 @@ export async function initDatabase(): Promise<void> {
         amountPiasters INTEGER NOT NULL,
         occurredAt INTEGER NOT NULL,
         source TEXT NOT NULL,
+        direction TEXT NOT NULL DEFAULT 'outgoing',
         description TEXT NOT NULL DEFAULT '',
         categoryId TEXT NOT NULL,
         status TEXT NOT NULL,
         origin TEXT NOT NULL,
+        possibleDuplicate INTEGER NOT NULL DEFAULT 0,
         sourceEventId TEXT UNIQUE
       );
       CREATE INDEX IF NOT EXISTS expenses_status_time ON expenses(status, occurredAt DESC);
@@ -73,7 +82,8 @@ export async function initDatabase(): Promise<void> {
         occurredAt INTEGER NOT NULL,
         source TEXT NOT NULL,
         description TEXT NOT NULL DEFAULT '',
-        recurringKey TEXT UNIQUE
+        recurringKey TEXT UNIQUE,
+        destinationSource TEXT
       );
       CREATE INDEX IF NOT EXISTS balance_events_source_time ON balance_events(source, occurredAt DESC);
       CREATE TABLE IF NOT EXISTS salary_rules (
@@ -86,6 +96,17 @@ export async function initDatabase(): Promise<void> {
         enabled INTEGER NOT NULL
       );
       `);
+    const balanceColumns = await db.getAllAsync<{ name: string }>("PRAGMA table_info(balance_events)");
+    if (!balanceColumns.some((column) => column.name === "destinationSource")) {
+      await db.execAsync("ALTER TABLE balance_events ADD COLUMN destinationSource TEXT;");
+    }
+    const expenseColumns = await db.getAllAsync<{ name: string }>("PRAGMA table_info(expenses)");
+    if (!expenseColumns.some((column) => column.name === "direction")) {
+      await db.execAsync("ALTER TABLE expenses ADD COLUMN direction TEXT NOT NULL DEFAULT 'outgoing';");
+    }
+    if (!expenseColumns.some((column) => column.name === "possibleDuplicate")) {
+      await db.execAsync("ALTER TABLE expenses ADD COLUMN possibleDuplicate INTEGER NOT NULL DEFAULT 0;");
+    }
   })().catch((error) => {
     initPromise = null;
     throw error;
@@ -96,31 +117,34 @@ export async function initDatabase(): Promise<void> {
 export async function listExpenses(status?: ExpenseStatus): Promise<Expense[]> {
   await initDatabase();
   const db = await getDatabase();
-  return status
-    ? db.getAllAsync<Expense>(
-        "SELECT id, amountPiasters, occurredAt, source, description, categoryId, status, origin, sourceEventId FROM expenses WHERE status = ? ORDER BY occurredAt DESC",
+  const rows = status
+    ? await db.getAllAsync<ExpenseRow>(
+        "SELECT id, amountPiasters, occurredAt, source, direction, description, categoryId, status, origin, possibleDuplicate, sourceEventId FROM expenses WHERE status = ? ORDER BY occurredAt DESC",
         status,
       )
-    : db.getAllAsync<Expense>(
-        "SELECT id, amountPiasters, occurredAt, source, description, categoryId, status, origin, sourceEventId FROM expenses ORDER BY occurredAt DESC",
+    : await db.getAllAsync<ExpenseRow>(
+        "SELECT id, amountPiasters, occurredAt, source, direction, description, categoryId, status, origin, possibleDuplicate, sourceEventId FROM expenses ORDER BY occurredAt DESC",
       );
+  return rows.map((row) => ({ ...row, possibleDuplicate: row.possibleDuplicate !== 0 }));
 }
 
 export async function saveExpense(expense: Expense): Promise<void> {
   await initDatabase();
   const db = await getDatabase();
   await db.runAsync(
-    `INSERT INTO expenses (id, amountPiasters, occurredAt, source, description, categoryId, status, origin, sourceEventId)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET amountPiasters=excluded.amountPiasters, occurredAt=excluded.occurredAt, source=excluded.source, description=excluded.description, categoryId=excluded.categoryId, status=excluded.status, origin=excluded.origin, sourceEventId=excluded.sourceEventId`,
+    `INSERT INTO expenses (id, amountPiasters, occurredAt, source, direction, description, categoryId, status, origin, possibleDuplicate, sourceEventId)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET amountPiasters=excluded.amountPiasters, occurredAt=excluded.occurredAt, source=excluded.source, direction=excluded.direction, description=excluded.description, categoryId=excluded.categoryId, status=excluded.status, origin=excluded.origin, possibleDuplicate=excluded.possibleDuplicate, sourceEventId=excluded.sourceEventId`,
     expense.id,
     expense.amountPiasters,
     expense.occurredAt,
     expense.source,
+    expense.direction ?? "outgoing",
     expense.description,
     expense.categoryId,
     expense.status,
     expense.origin,
+    expense.possibleDuplicate ? 1 : 0,
     expense.sourceEventId ?? null,
   );
 }
@@ -135,7 +159,7 @@ export async function listBalanceEvents(): Promise<BalanceEvent[]> {
   await initDatabase();
   const db = await getDatabase();
   return db.getAllAsync<BalanceEvent>(
-    "SELECT id, type, amountPiasters, occurredAt, source, description, recurringKey FROM balance_events ORDER BY occurredAt DESC",
+    "SELECT id, type, amountPiasters, occurredAt, source, description, recurringKey, destinationSource FROM balance_events ORDER BY occurredAt DESC",
   );
 }
 
@@ -143,9 +167,9 @@ export async function saveBalanceEvent(event: BalanceEvent): Promise<void> {
   await initDatabase();
   const db = await getDatabase();
   await db.runAsync(
-    `INSERT INTO balance_events (id, type, amountPiasters, occurredAt, source, description, recurringKey)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET type=excluded.type, amountPiasters=excluded.amountPiasters, occurredAt=excluded.occurredAt, source=excluded.source, description=excluded.description, recurringKey=excluded.recurringKey`,
+    `INSERT INTO balance_events (id, type, amountPiasters, occurredAt, source, description, recurringKey, destinationSource)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET type=excluded.type, amountPiasters=excluded.amountPiasters, occurredAt=excluded.occurredAt, source=excluded.source, description=excluded.description, recurringKey=excluded.recurringKey, destinationSource=excluded.destinationSource`,
     event.id,
     event.type,
     event.amountPiasters,
@@ -153,6 +177,7 @@ export async function saveBalanceEvent(event: BalanceEvent): Promise<void> {
     event.source,
     event.description,
     event.recurringKey ?? null,
+    event.destinationSource ?? null,
   );
 }
 
@@ -199,15 +224,17 @@ export async function ingestCandidates(
   await db.withTransactionAsync(async () => {
     for (const candidate of candidates) {
       await db.runAsync(
-        "INSERT OR IGNORE INTO expenses (id, amountPiasters, occurredAt, source, description, categoryId, status, origin, sourceEventId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT OR IGNORE INTO expenses (id, amountPiasters, occurredAt, source, direction, description, categoryId, status, origin, possibleDuplicate, sourceEventId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         `notification_${candidate.id}`,
         candidate.amountPiasters,
         candidate.timestamp,
         candidate.source,
+        candidate.direction ?? "outgoing",
         candidateDescription(candidate.description),
         "other",
         "pending",
         "notification",
+        candidate.possibleDuplicate ? 1 : 0,
         candidate.id,
       );
     }

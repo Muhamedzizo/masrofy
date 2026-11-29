@@ -28,22 +28,57 @@ class MasrofySmsReceiver : BroadcastReceiver() {
     val timestamp = parsedMessages.maxOfOrNull { it.timestampMillis }?.takeIf { it > 0L } ?: return
     val text = parsedMessages.joinToString(separator = "") { it.messageBody.orEmpty() }.take(MAX_SMS_LENGTH)
     if (text.isBlank()) return
+    val eventSeed = "$sender|$timestamp|$text"
     val parsed = try {
-      NotificationParser.parseOutgoingSuccessfulTransaction(text)
+      NotificationParser.parseTransaction(text)
     } catch (_: Exception) {
       null
-    } ?: return
-    // The full body is used only as an ephemeral hash seed to recognize a repeated broadcast.
-    // It is never stored or sent; only bounded transaction fields enter the local queue.
-    val eventSeed = "$sender|$timestamp|$text"
-    NotificationQueue.enqueue(
+    }
+    if (parsed != null) {
+      NotificationQueue.enqueue(
+        context.applicationContext,
+        source,
+        parsed.amountPiasters,
+        parsed.description,
+        timestamp,
+        "sms",
+        eventSeed,
+        parsed.direction
+      )
+      return
+    }
+
+    val learned = try {
+      SmsReviewQueue.matchLearnedTemplate(context.applicationContext, sender, source, text)
+    } catch (_: Exception) {
+      null
+    }
+    if (learned != null) {
+      NotificationQueue.enqueue(
+        context.applicationContext,
+        source,
+        learned.amountPiasters,
+        null,
+        timestamp,
+        "sms",
+        eventSeed,
+        learned.direction
+      )
+      return
+    }
+
+    val suggestions = try {
+      NotificationParser.reviewAmountSuggestions(text)
+    } catch (_: Exception) {
+      emptyList()
+    }
+    SmsReviewQueue.enqueueUnknown(
       context.applicationContext,
+      sender,
       source,
-      parsed.amountPiasters,
-      parsed.description,
       timestamp,
-      "sms",
-      eventSeed
+      text,
+      suggestions
     )
   }
 

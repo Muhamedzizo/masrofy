@@ -21,6 +21,19 @@ class MasrofyNotificationsModule : Module() {
     AsyncFunction("getNotificationAccessEnabled") {
       hasNotificationAccess(context)
     }
+    AsyncFunction("recognizeReceipt") { imageUri: String ->
+      ReceiptOcr.recognize(context, imageUri)
+    }
+    AsyncFunction("getListenerConnected") {
+      context.getSharedPreferences("masrofy_notification_listener", Context.MODE_PRIVATE)
+        .getBoolean("connected", false)
+    }
+    AsyncFunction("openAppBatterySettings") {
+      val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        .setData(android.net.Uri.parse("package:${context.packageName}"))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      context.startActivity(intent)
+    }
 
     AsyncFunction("openNotificationAccessSettings") {
       val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
@@ -63,6 +76,26 @@ class MasrofyNotificationsModule : Module() {
 
     AsyncFunction("acknowledgeCandidates") { ids: List<String> ->
       NotificationQueue.acknowledge(context, ids)
+    }
+
+    AsyncFunction("drainPendingSmsReviews") {
+      SmsReviewQueue.readPending(context)
+    }
+
+    AsyncFunction("getPendingSmsReviewOverflowCount") {
+      SmsReviewQueue.overflowCount(context)
+    }
+
+    AsyncFunction("clearPendingSmsReviewOverflowCount") {
+      SmsReviewQueue.clearOverflowCount(context)
+    }
+
+    AsyncFunction("resolvePendingSmsReview") { id: String, direction: String, amountPiasters: Int, rememberTemplate: Boolean ->
+      SmsReviewQueue.resolve(context, id, direction, amountPiasters, rememberTemplate)
+    }
+
+    AsyncFunction("dismissPendingSmsReview") { id: String ->
+      SmsReviewQueue.dismiss(context, id)
     }
   }
 

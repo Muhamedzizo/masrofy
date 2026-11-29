@@ -1,6 +1,6 @@
 import type { Expense } from "@/lib/expense-db";
 
-export type BalanceEventType = "opening" | "topup" | "salary";
+export type BalanceEventType = "opening" | "topup" | "salary" | "transfer";
 export type BalanceEvent = {
   id: string;
   type: BalanceEventType;
@@ -9,6 +9,7 @@ export type BalanceEvent = {
   source: string;
   description: string;
   recurringKey?: string;
+  destinationSource?: string;
 };
 
 export type SalaryRule = {
@@ -40,23 +41,37 @@ export function calculateWalletBalances(
 ): WalletBalance[] {
   const allSources = new Set([
     ...sources,
-    ...events.map((event) => event.source),
+    ...events.flatMap((event) => [event.source, ...(event.destinationSource ? [event.destinationSource] : [])]),
     ...expenses.map((expense) => expense.source),
   ]);
 
   return [...allSources].map((source) => {
     const sourceEvents = events.filter(
-      (event) => event.source === source && event.occurredAt <= asOf,
+      (event) => (event.source === source || event.destinationSource === source) && event.occurredAt <= asOf,
     );
     const opening = sourceEvents
       .filter((event) => event.type === "opening")
       .sort((a, b) => b.occurredAt - a.occurredAt)[0];
-    const credits = sourceEvents.filter((event) => event.type !== "opening");
-    const firstCredit = credits.reduce<number | null>(
-      (earliest, event) =>
-        earliest === null || event.occurredAt < earliest
-          ? event.occurredAt
-          : earliest,
+    const credits = sourceEvents.filter((event) =>
+      event.type === "transfer"
+        ? event.destinationSource === source
+        : event.type !== "opening" && event.source === source,
+    );
+    const transferOut = sourceEvents.filter((event) => event.type === "transfer" && event.source === source);
+    const received = expenses.filter(
+      (expense) =>
+        expense.direction === "incoming" &&
+        expense.status === "confirmed" &&
+        expense.source === source &&
+        expense.occurredAt <= asOf,
+    );
+    const creditDates = [
+      ...credits.map((event) => event.occurredAt),
+      ...received.map((expense) => expense.occurredAt),
+    ];
+    const firstCredit = creditDates.reduce<number | null>(
+      (earliest, occurredAt) =>
+        earliest === null || occurredAt < earliest ? occurredAt : earliest,
       null,
     );
     const startAt = opening?.occurredAt ?? firstCredit;
@@ -67,10 +82,15 @@ export function calculateWalletBalances(
     const credited = credits
       .filter((event) => event.occurredAt >= startAt!)
       .reduce((sum, event) => sum + event.amountPiasters, 0);
+    const transferredOut = transferOut.filter((event) => event.occurredAt >= startAt!).reduce((sum, event) => sum + event.amountPiasters, 0);
+    const receivedAmount = received
+      .filter((expense) => expense.occurredAt >= startAt!)
+      .reduce((sum, expense) => sum + expense.amountPiasters, 0);
     const spent = expenses
       .filter(
         (expense) =>
           expense.status === "confirmed" &&
+          expense.direction !== "incoming" &&
           expense.source === source &&
           expense.occurredAt >= startAt! &&
           expense.occurredAt <= asOf,
@@ -79,7 +99,7 @@ export function calculateWalletBalances(
 
     return {
       source,
-      balancePiasters: initial + credited - spent,
+      balancePiasters: initial + credited + receivedAmount - spent - transferredOut,
       isTracked: true,
     };
   });

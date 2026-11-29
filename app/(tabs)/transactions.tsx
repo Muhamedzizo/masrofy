@@ -75,7 +75,9 @@ export default function TransactionsScreen() {
           x.description.toLowerCase().includes(query.trim().toLowerCase())),
     );
   }, [items, period, category, source, query]);
-  const total = filtered.reduce((sum, x) => sum + x.amountPiasters, 0);
+  const total = filtered
+    .filter((x) => x.direction !== "incoming")
+    .reduce((sum, x) => sum + x.amountPiasters, 0);
   const remove = (item: Expense) => {
     const action = async () => {
       await deleteExpense(item.id);
@@ -257,8 +259,8 @@ export default function TransactionsScreen() {
                       {formatDate(item.occurredAt, true)}
                     </Text>
                   </View>
-                  <Text style={s.amount}>
-                    − {formatPiasters(item.amountPiasters)}
+                  <Text style={[s.amount, item.direction === "incoming" && { color: C.green }]}>
+                    {item.direction === "incoming" ? "+" : "−"} {formatPiasters(item.amountPiasters)}
                   </Text>
                 </TouchableOpacity>
               );

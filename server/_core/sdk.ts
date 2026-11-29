@@ -39,8 +39,25 @@ class OAuthService {
   }
 
   private decodeState(state: string): string {
-    const redirectUri = atob(state);
-    return redirectUri;
+    const decoded = Buffer.from(state, "base64").toString("utf-8");
+    try {
+      const payload: unknown = JSON.parse(decoded);
+      if (
+        typeof payload === "object" &&
+        payload !== null &&
+        "redirectUri" in payload &&
+        "nonce" in payload &&
+        isNonEmptyString(payload.redirectUri) &&
+        isNonEmptyString(payload.nonce)
+      ) {
+        return payload.redirectUri;
+      }
+    } catch {
+      // Older installed versions encoded the redirect URI directly as base64.
+    }
+
+    if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(decoded)) return decoded;
+    throw new Error("OAuth state is invalid");
   }
 
   async getTokenByCode(code: string, state: string): Promise<ExchangeTokenResponse> {

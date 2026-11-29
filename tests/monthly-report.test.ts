@@ -28,6 +28,7 @@ describe("monthly payment reports", () => {
         row("middle", "fawry", 500, new Date(2026, 10, 15).getTime()),
         row("cash", "cash", 1500, new Date(2026, 10, 28).getTime()),
         row("pending", "cash", 8000, new Date(2026, 10, 29).getTime(), "pending"),
+        { ...row("received", "cash", 12000, new Date(2026, 10, 20).getTime()), direction: "incoming" },
         row("next-month", "cash", 9000, new Date(2026, 11, 1).getTime()),
       ],
       month,

@@ -4,25 +4,30 @@ import type { BalanceEvent, SalaryRule } from "@/lib/wallet-model";
 export type PaymentSource = string;
 export type ExpenseStatus = "pending" | "confirmed";
 export type ExpenseOrigin = "manual" | "notification";
+export type TransactionDirection = "outgoing" | "incoming";
 
 export type Expense = {
   id: string;
   amountPiasters: number;
   occurredAt: number;
   source: PaymentSource;
+  direction?: TransactionDirection;
   description: string;
   categoryId: string;
   status: ExpenseStatus;
   origin: ExpenseOrigin;
   sourceEventId?: string;
+  possibleDuplicate?: boolean;
 };
 
 export type NotificationCandidate = {
   id: string;
   source: string;
+  direction?: TransactionDirection;
   amountPiasters: number;
   timestamp: number;
   description?: string;
+  possibleDuplicate?: boolean;
 };
 
 const STORAGE_KEY = "masrofy.expenses.v1";
@@ -226,11 +231,13 @@ export async function ingestCandidates(
       amountPiasters: candidate.amountPiasters,
       occurredAt: candidate.timestamp,
       source: candidate.source,
+      direction: candidate.direction ?? "outgoing",
       description: candidateDescription(candidate.description),
       categoryId: "other",
       status: "pending",
       origin: "notification",
       sourceEventId: candidate.id,
+      possibleDuplicate: candidate.possibleDuplicate ?? false,
     }))
     .filter(
       (expense) => !eventIds.has(expense.sourceEventId) && !ids.has(expense.id),

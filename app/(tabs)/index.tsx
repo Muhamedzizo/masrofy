@@ -86,6 +86,7 @@ export default function HomeScreen() {
   );
   const periodExpenses = confirmed.filter(
     (expense) =>
+      expense.direction !== "incoming" &&
       expense.occurredAt >= range.start && expense.occurredAt < range.end,
   );
   const total = periodExpenses.reduce(
@@ -265,7 +266,7 @@ export default function HomeScreen() {
             </View>
             <View style={s.reviewCopy}>
               <Text style={s.reviewTitle}>فيه عمليات مستنياك</Text>
-              <Text style={s.reviewSub}>راجعها قبل ما نضيفها لمصاريفك</Text>
+              <Text style={s.reviewSub}>راجع نوعها ومبلغها قبل تسجيلها</Text>
             </View>
             <View style={s.pendingCount}>
               <Text style={s.pendingCountText}>
@@ -433,8 +434,8 @@ export default function HomeScreen() {
                       {formatDate(expense.occurredAt)}
                     </Text>
                   </View>
-                  <Text style={s.transactionAmount}>
-                    − {formatPiasters(expense.amountPiasters)}
+                  <Text style={[s.transactionAmount, expense.direction === "incoming" && { color: C.green }]}>
+                    {expense.direction === "incoming" ? "+" : "−"} {formatPiasters(expense.amountPiasters)}
                   </Text>
                 </View>
               );

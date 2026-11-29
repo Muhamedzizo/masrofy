@@ -1,10 +1,12 @@
 import { ThemedView } from "@/components/themed-view";
 import * as Api from "@/lib/_core/api";
 import * as Auth from "@/lib/_core/auth";
+import * as SecureStore from "expo-secure-store";
+import { PENDING_OAUTH_STATE_KEY } from "@/constants/oauth";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Text } from "react-native";
+import { ActivityIndicator, Platform, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function OAuthCallback() {
@@ -151,6 +153,16 @@ export default function OAuthCallback() {
           setStatus("error");
           setErrorMessage("Missing code or state parameter");
           return;
+        }
+
+        if (Platform.OS !== "web") {
+          const expectedState = await SecureStore.getItemAsync(PENDING_OAUTH_STATE_KEY);
+          await SecureStore.deleteItemAsync(PENDING_OAUTH_STATE_KEY);
+          if (!expectedState || expectedState !== state) {
+            setStatus("error");
+            setErrorMessage("تعذر التحقق من تسجيل الدخول. ارجع وابدأ المحاولة من جديد.");
+            return;
+          }
         }
 
         // Exchange code for session token

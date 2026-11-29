@@ -5,7 +5,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.Locale
-import kotlin.math.abs
 
 internal object NotificationQueue {
   private const val PREFS_NAME = "masrofy_notification_listener"
@@ -72,24 +71,26 @@ internal object NotificationQueue {
   fun setSmsSenderSources(context: Context, encoded: String) {
     val input = JSONArray(encoded)
     val output = JSONArray()
-    val seenSenders = HashSet<String>()
+    val selectedSenders = LinkedHashMap<String, String>()
     for (index in 0 until input.length()) {
       val item = input.optJSONObject(index) ?: continue
-      val sender = item.optString("sender").trim().lowercase(Locale.ROOT)
+      val sender = SmsSenderMatcher.key(item.optString("sender"))
       val source = item.optString("source").trim()
       if (sender.isBlank() || sender.length > 80 || sender.any(Char::isISOControl)) continue
-      if (!isValidSourceId(source) || !seenSenders.add(sender)) continue
+      if (!isValidSourceId(source) || selectedSenders.containsKey(sender)) continue
+      selectedSenders[sender] = source
       output.put(JSONObject().put("sender", sender).put("source", source))
     }
     preferences(context).edit().putString(KEY_SMS_SOURCES, output.toString()).apply()
+    SmsReviewQueue.retainEnabledSenders(context, selectedSenders)
   }
 
   fun sourceForSmsSender(context: Context, sender: String?): String? {
-    val normalized = sender?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null
+    val normalized = sender?.let(SmsSenderMatcher::key)?.takeIf { it.isNotEmpty() } ?: return null
     val configured = readArray(preferences(context).getString(KEY_SMS_SOURCES, null))
     for (index in 0 until configured.length()) {
       val item = configured.optJSONObject(index) ?: continue
-      if (item.optString("sender") == normalized) {
+      if (SmsSenderMatcher.matches(item.optString("sender"), normalized)) {
         return item.optString("source").takeIf(::isValidSourceId)
       }
     }
@@ -103,11 +104,12 @@ internal object NotificationQueue {
     description: String?,
     timestamp: Long,
     channel: String,
-    eventIdSeed: String
+    eventIdSeed: String,
+    direction: TransactionDirection = TransactionDirection.OUTGOING
   ) {
     if (!isValidSourceId(source) || amountPiasters <= 0 || timestamp <= 0L) return
     if (channel != "notification" && channel != "sms") return
-    val id = stableCandidateId("$channel|$eventIdSeed|$source|$amountPiasters|$timestamp")
+    val id = stableCandidateId("$channel|$eventIdSeed|$source|$direction|$amountPiasters|$timestamp")
     val safeDescription = sanitizeDescription(description)
     synchronized(lock) {
       val prefs = preferences(context)
@@ -120,43 +122,46 @@ internal object NotificationQueue {
       val history = readArray(prefs.getString(KEY_EVENT_HISTORY, null))
       val duplicate = (0 until history.length()).any { index ->
         val item = history.optJSONObject(index) ?: return@any false
-        val sameFields = item.optString("source") == source &&
-          item.optInt("amountPiasters") == amountPiasters &&
-          item.optString("channel") != channel
-        val elapsed = abs(item.optLong("timestamp") - timestamp)
-        val previousDescription = item.optString("description").takeIf { it.isNotEmpty() }
-        val descriptionsAgree = when {
-          previousDescription != null && safeDescription != null -> previousDescription.equals(safeDescription, ignoreCase = true)
-          previousDescription == null && safeDescription == null -> elapsed <= DESCRIPTIONLESS_WINDOW_MS
-          else -> false
+        val previousDirection = when (
+          item.optString("direction", TransactionDirection.OUTGOING.wireValue)
+        ) {
+          TransactionDirection.OUTGOING.wireValue -> TransactionDirection.OUTGOING
+          TransactionDirection.INCOMING.wireValue -> TransactionDirection.INCOMING
+          else -> return@any false
         }
-        sameFields && elapsed <= CROSS_CHANNEL_WINDOW_MS && descriptionsAgree
+        // This is a review warning only; similar legitimate transactions must not be discarded.
+        CrossChannelCandidateDetector.isPotentialDuplicate(
+          firstSource = source,
+          firstAmountPiasters = amountPiasters,
+          firstDirection = direction,
+          firstTimestamp = timestamp,
+          firstChannel = channel,
+          secondSource = item.optString("source"),
+          secondAmountPiasters = item.optInt("amountPiasters"),
+          secondDirection = previousDirection,
+          secondTimestamp = item.optLong("timestamp"),
+          secondChannel = item.optString("channel")
+        )
       }
 
       val signature = JSONObject()
         .put("source", source)
         .put("amountPiasters", amountPiasters)
+        .put("direction", direction.wireValue)
         .put("timestamp", timestamp)
         .put("channel", channel)
-      safeDescription?.let { signature.put("description", it) }
       history.put(signature)
       while (history.length() > MAX_EVENT_HISTORY) history.remove(0)
       seen.put(id)
       while (seen.length() > MAX_SEEN_IDS) seen.remove(0)
 
-      if (duplicate) {
-        prefs.edit()
-          .putString(KEY_SEEN_IDS, seen.toString())
-          .putString(KEY_EVENT_HISTORY, history.toString())
-          .apply()
-        return
-      }
-
       val candidate = JSONObject()
         .put("id", id)
         .put("source", source)
         .put("amountPiasters", amountPiasters)
+        .put("direction", direction.wireValue)
         .put("timestamp", timestamp)
+        .put("possibleDuplicate", duplicate)
       safeDescription?.let { candidate.put("description", it) }
       pending.put(candidate)
       // Pending candidates are not evicted; the app acknowledges only after local persistence.
@@ -177,6 +182,9 @@ internal object NotificationQueue {
         val source = item.optString("source")
         val amount = item.optInt("amountPiasters", 0)
         val timestamp = item.optLong("timestamp", 0L)
+        val direction = item.optString("direction", TransactionDirection.OUTGOING.wireValue)
+        if (direction != TransactionDirection.OUTGOING.wireValue &&
+          direction != TransactionDirection.INCOMING.wireValue) continue
         if (id.length == 64 && isValidSourceId(source) && amount > 0 && timestamp > 0L) {
           val description = if (item.has("description") && !item.isNull("description")) {
             sanitizeDescription(item.optString("description"))
@@ -184,8 +192,10 @@ internal object NotificationQueue {
           val candidate = mutableMapOf<String, Any>(
             "id" to id,
             "source" to source,
+            "direction" to direction,
             "amountPiasters" to amount,
-            "timestamp" to timestamp
+            "timestamp" to timestamp,
+            "possibleDuplicate" to item.optBoolean("possibleDuplicate", false)
           )
           description?.let { candidate["description"] = it }
           add(candidate)
@@ -234,7 +244,4 @@ internal object NotificationQueue {
     return digest.joinToString("") { byte -> "%02x".format(byte) }
   }
 
-  private val sourceIdPattern = Regex("[A-Za-z0-9_.:-]{1,$MAX_SOURCE_ID_LENGTH}")
-  private val CROSS_CHANNEL_WINDOW_MS = 2 * 60 * 1000L
-  private val DESCRIPTIONLESS_WINDOW_MS = 20 * 1000L
 }

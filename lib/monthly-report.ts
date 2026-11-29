@@ -29,6 +29,7 @@ export function getMonthlySourceReport(
   for (const expense of expenses) {
     if (
       expense.status !== "confirmed" ||
+      expense.direction === "incoming" ||
       expense.occurredAt < startAt ||
       expense.occurredAt >= endAt
     ) continue;

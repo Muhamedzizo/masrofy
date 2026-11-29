@@ -24,6 +24,7 @@ import {
   addTopUp,
   accrueDueSalaries,
   createMonthlySalary,
+  transferWalletBalance,
 } from "@/lib/wallet";
 import { loadPaymentMethods } from "@/lib/personalization";
 import type { PaymentMethod } from "@/lib/personalization";
@@ -50,6 +51,9 @@ export default function WalletScreen() {
   const [events, setEvents] = useState<BalanceEvent[]>([]);
   const [rules, setRules] = useState<SalaryRule[]>([]);
   const [openingAmount, setOpeningAmount] = useState("");
+  const [transferFrom, setTransferFrom] = useState("cash");
+  const [transferTo, setTransferTo] = useState("instapay");
+  const [transferAmount, setTransferAmount] = useState("");
   const [topUpAmount, setTopUpAmount] = useState("");
   const [topUpDescription, setTopUpDescription] = useState("");
   const [salaryLabel, setSalaryLabel] = useState("المرتب الشهري");
@@ -146,6 +150,15 @@ export default function WalletScreen() {
     });
   };
 
+  const moveMoney = () => {
+    const piasters = parseAmountToPiasters(transferAmount);
+    if (!piasters) { setError("اكتب مبلغًا صحيحًا للتحويل."); return; }
+    void run(async () => {
+      await transferWalletBalance({ from: transferFrom, to: transferTo, amountPiasters: piasters });
+      setTransferAmount("");
+    });
+  };
+
   const addSalary = () => {
     const piasters = parseAmountToPiasters(salaryAmount);
     const day = Number(salaryDay);
@@ -227,6 +240,17 @@ export default function WalletScreen() {
         </View>
 
         <View style={s.card}>
+          <Text style={s.cardTitle}>تحويل بين وسائل الدفع</Text>
+          <Text style={s.copy}>انقل مبلغًا موجودًا بالفعل. التحويل يخصم من الوسيلة الأولى ويضيف للثانية، من غير ما يتحسب دخل أو مصروف.</Text>
+          <Text style={s.fieldLabel}>من</Text>
+          <View style={s.chips}>{methods.map((m) => <TouchableOpacity key={`from-${m.id}`} onPress={() => setTransferFrom(m.id)} style={[s.chip, transferFrom === m.id && s.chipOn]}><Text style={[s.chipText, transferFrom === m.id && s.chipTextOn]}>{m.label}</Text></TouchableOpacity>)}</View>
+          <Text style={s.fieldLabel}>إلى</Text>
+          <View style={s.chips}>{methods.map((m) => <TouchableOpacity key={`to-${m.id}`} onPress={() => setTransferTo(m.id)} style={[s.chip, transferTo === m.id && s.chipOn]}><Text style={[s.chipText, transferTo === m.id && s.chipTextOn]}>{m.label}</Text></TouchableOpacity>)}</View>
+          <MoneyInput value={transferAmount} onChangeText={setTransferAmount} placeholder="المبلغ بالجنيه" />
+          <Button label="تحويل الرصيد" icon="swap-horizontal-outline" busy={busy} onPress={moveMoney} />
+        </View>
+
+        <View style={s.card}>
           <Text style={s.cardTitle}>مرتب ثابت كل شهر</Text>
           <Text style={s.copy}>اختاري يوم نزوله والمكان الذي يصل إليه. إذا كان التطبيق مغلقًا يوم الراتب، يسجله مرة واحدة عند فتح التطبيق لاحقًا؛ لا يحتاج أن يكون مفتوحًا وقت نزوله.</Text>
           <TextInput value={salaryLabel} onChangeText={setSalaryLabel} placeholder="اسم الدخل" placeholderTextColor="#9AA39E" style={s.input} textAlign="right" />
@@ -260,9 +284,9 @@ export default function WalletScreen() {
             <View key={event.id} style={s.eventRow}>
               <View style={{ flex: 1 }}>
                 <Text style={s.methodName}>{event.description || "إضافة رصيد"}</Text>
-                <Text style={s.copySmall}>{getLabel(event.source)} · {formatDate(event.occurredAt)}</Text>
+                <Text style={s.copySmall}>{event.type === "transfer" ? `${getLabel(event.source)} ← ${getLabel(event.destinationSource ?? "")}` : getLabel(event.source)} · {formatDate(event.occurredAt)}</Text>
               </View>
-              <Text style={s.eventAmount}>+ {formatPiasters(event.amountPiasters)}</Text>
+              <Text style={s.eventAmount}>+ {event.type === "transfer" ? "↔ " : "+ "}{formatPiasters(event.amountPiasters)}</Text>
             </View>
           ))}
         </View>

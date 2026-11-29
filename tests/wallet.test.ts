@@ -84,6 +84,26 @@ describe("wallet balance model", () => {
     expect(getDueSalaryCredits({ ...rule, enabled: false }, Date.now())).toEqual([]);
   });
 
+  it("adds confirmed incoming transfers to the wallet without subtracting them", () => {
+    const incomingAt = new Date(2026, 10, 18, 10).getTime();
+    const incoming: Expense = {
+      ...expense("received", "instapay", 100000, incomingAt),
+      direction: "incoming",
+    };
+    const outgoing = expense("spent", "instapay", 25000, incomingAt + 1000);
+    const balances = calculateWalletBalances(
+      ["instapay"],
+      [],
+      [incoming, outgoing],
+      incomingAt + 2000,
+    );
+    expect(balances.find((item) => item.source === "instapay")).toEqual({
+      source: "instapay",
+      balancePiasters: 75000,
+      isTracked: true,
+    });
+  });
+
   it("schedules salary for this month if the payday remains, otherwise next month", () => {
     expect(getFirstSalaryDueAt(20, new Date(2026, 10, 17, 12))).toBe(
       new Date(2026, 10, 20, 9).getTime(),

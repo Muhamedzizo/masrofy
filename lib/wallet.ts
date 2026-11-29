@@ -9,8 +9,8 @@ import {
   calculateWalletBalances,
   getDueSalaryCredits,
   getFirstSalaryDueAt,
-} from "@/lib/wallet-model";
-import type { BalanceEvent, SalaryRule } from "@/lib/wallet-model";
+} from "./wallet-model";
+import type { BalanceEvent, SalaryRule } from "./wallet-model";
 
 function makeId(prefix: string) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
@@ -51,6 +51,38 @@ export async function addTopUp(
     occurredAt,
     source,
     description: description.trim().slice(0, 80) || "إضافة رصيد",
+  });
+}
+
+export async function transferWalletBalance(input: {
+  from: string;
+  to: string;
+  amountPiasters: number;
+  occurredAt?: number;
+}) {
+  const { from, to, amountPiasters } = input;
+  const occurredAt = input.occurredAt ?? Date.now();
+  if (!from || !to || from === to) {
+    throw new Error("اختار وسيلتي دفع مختلفتين للتحويل.");
+  }
+  if (!Number.isSafeInteger(amountPiasters) || amountPiasters <= 0) {
+    throw new Error("اكتب مبلغًا صحيحًا أكبر من صفر.");
+  }
+
+  const snapshot = await getWalletSnapshot([from, to], occurredAt);
+  const sourceBalance = snapshot.balances.find((item) => item.source === from);
+  if (!sourceBalance?.isTracked || sourceBalance.balancePiasters < amountPiasters) {
+    throw new Error("الرصيد المتاح غير كافٍ لإتمام التحويل.");
+  }
+
+  await saveBalanceEvent({
+    id: makeId("transfer"),
+    type: "transfer",
+    amountPiasters,
+    occurredAt,
+    source: from,
+    destinationSource: to,
+    description: "تحويل بين وسائل الدفع",
   });
 }
 

@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { DEFAULT_CATEGORIES } from "@/lib/categories";
 import {
@@ -21,6 +22,8 @@ import {
 } from "@/lib/expense-db";
 import { parseAmountToPiasters } from "@/lib/money";
 import { loadExpenseCategories, loadPaymentMethods } from "@/lib/personalization";
+import { recognizeReceipt } from "@/lib/notification-bridge";
+import { extractReceiptTotal } from "@/lib/receipt-total";
 const C = {
   paper: "#F7F5EF",
   green: "#0F766E",
@@ -84,6 +87,8 @@ export default function AddExpenseScreen() {
   const [date, setDate] = useState(nowLocal());
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [scanningReceipt, setScanningReceipt] = useState(false);
+  const [receiptNotice, setReceiptNotice] = useState("");
   useEffect(() => {
     void Promise.all([loadExpenseCategories(), loadPaymentMethods()]).then(
       ([nextCategories, nextSources]) => {
@@ -130,6 +135,7 @@ export default function AddExpenseScreen() {
         amountPiasters: piasters,
         occurredAt: timestamp,
         source,
+        direction: original?.direction ?? "outgoing",
         description:
           description.trim() ||
           categories.find((c) => c.id === category)?.label ||
@@ -147,6 +153,30 @@ export default function AddExpenseScreen() {
       setSaving(false);
     }
   };
+  const scanReceipt = async (camera: boolean) => {
+    setError("");
+    setReceiptNotice("");
+    try {
+      const result = camera
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.85, allowsEditing: true })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85 });
+      if (result.canceled || !result.assets[0]?.uri) return;
+      setScanningReceipt(true);
+      const recognizedText = await recognizeReceipt(result.assets[0].uri);
+      const totalPiasters = extractReceiptTotal(recognizedText);
+      if (!totalPiasters) {
+        setError("ما لقيناش إجمالي واضح في الإيصال. اكتب المبلغ يدويًا أو جرّب صورة أوضح.");
+        return;
+      }
+      setAmount((totalPiasters / 100).toFixed(2));
+      setDescription((current) => current.trim() || "مشتريات من إيصال");
+      setReceiptNotice("راجع المبلغ المستخرج وعدّله لو محتاج قبل تسجيل المصروف.");
+    } catch (scanError) {
+      setError(scanError instanceof Error ? scanError.message : "تعذر قراءة الإيصال. اكتب المبلغ يدويًا.");
+    } finally {
+      setScanningReceipt(false);
+    }
+  };
   return (
     <KeyboardAvoidingView
       style={s.screen}
@@ -162,13 +192,21 @@ export default function AddExpenseScreen() {
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={s.kicker}>
-              {reviewing ? "اقتراح من إشعار" : "سجّلها على طول"}
+              {reviewing
+                ? original?.direction === "incoming"
+                  ? "اقتراح مبلغ وارد"
+                  : "اقتراح من إشعار"
+                : "سجّلها على طول"}
             </Text>
             <Text style={s.title}>
               {reviewing
-                ? "تعديل قبل التأكيد"
+                ? original?.direction === "incoming"
+                  ? "تعديل المبلغ الوارد"
+                  : "تعديل قبل التأكيد"
                 : original
-                  ? "تعديل المصروف"
+                  ? original.direction === "incoming"
+                    ? "تعديل عملية واردة"
+                    : "تعديل المصروف"
                 : "صرفت"}
             </Text>
           </View>
@@ -188,7 +226,18 @@ export default function AddExpenseScreen() {
             />
           </View>
           <Text style={s.helper}>أدخل المبلغ بالجنيه المصري</Text>
+          <View style={s.receiptActions}>
+            <TouchableOpacity disabled={scanningReceipt} onPress={() => void scanReceipt(true)} style={s.receiptButton}>
+              <Ionicons name="camera-outline" size={17} color="#fff" />
+              <Text style={s.receiptButtonText}>{scanningReceipt ? "جارٍ المسح…" : "صوّر الإيصال"}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity disabled={scanningReceipt} onPress={() => void scanReceipt(false)} style={s.receiptButton}>
+              <Ionicons name="images-outline" size={17} color="#fff" />
+              <Text style={s.receiptButtonText}>اختار من الصور</Text>
+            </TouchableOpacity>
+          </View>
         </View>
+        {receiptNotice ? <Text style={s.receiptNotice}>{receiptNotice}</Text> : null}
         <Text style={s.label}>الوصف</Text>
         <View style={s.field}>
           <Ionicons name="create-outline" size={18} color={C.muted} />
@@ -276,8 +325,12 @@ export default function AddExpenseScreen() {
             {saving
               ? "جارٍ الحفظ…"
               : reviewing
-                ? "تأكيد وإضافة للسجل"
-                : "حفظ اللي صرفته"}
+                ? original?.direction === "incoming"
+                  ? "تأكيد وإضافة للرصيد"
+                  : "تأكيد وإضافة للسجل"
+                : original?.direction === "incoming"
+                  ? "حفظ التعديل"
+                  : "حفظ اللي صرفته"}
           </Text>
         </TouchableOpacity>
         <Text style={s.private}>هذه العملية ستُحفظ محليًا على جهازك فقط.</Text>
@@ -340,6 +393,10 @@ const s = StyleSheet.create({
     paddingVertical: 3,
   },
   helper: { color: "#B8C7C1", fontSize: 10, textAlign: "right", marginTop: 2 },
+  receiptActions: { flexDirection: "row-reverse", gap: 8, marginTop: 14 },
+  receiptButton: { flex: 1, minHeight: 40, borderRadius: 12, backgroundColor: "#29423C", flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6 },
+  receiptButtonText: { color: "#fff", fontSize: 10, fontWeight: "700" },
+  receiptNotice: { color: C.green, fontSize: 10, textAlign: "right", marginTop: -10, marginBottom: 8 },
   field: {
     minHeight: 48,
     backgroundColor: C.white,

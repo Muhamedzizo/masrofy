@@ -1,15 +1,52 @@
 import { ONE_YEAR_MS } from "../../shared/const.js";
 import type { Express, Request, Response } from "express";
+import { parse as parseCookieHeader } from "cookie";
 import { getUserByOpenId, upsertUser } from "../db";
 import {
   getSessionCookieName,
   getSessionCookieOptions,
 } from "./cookies";
 import { sdk } from "./sdk";
+import { ENV } from "./env";
+import { buildOAuthAuthorizationUrl, createOAuthState } from "./oauth-state";
+
+const OAUTH_STATE_COOKIE_NAME = "masrofy_oauth_state";
+const OAUTH_STATE_MAX_AGE_MS = 10 * 60 * 1000;
 
 function getQueryParam(req: Request, key: string): string | undefined {
   const value = req.query[key];
   return typeof value === "string" ? value : undefined;
+}
+
+function getRequestOrigin(req: Request): string {
+  const forwardedProto = req.headers["x-forwarded-proto"];
+  const firstForwardedProto = Array.isArray(forwardedProto)
+    ? forwardedProto[0]
+    : forwardedProto?.split(",")[0];
+  const candidate = firstForwardedProto?.trim().toLowerCase();
+  const protocol = candidate === "https" || candidate === "http" ? candidate : req.protocol;
+  const host = req.get("host");
+  if (!host || (protocol !== "https" && protocol !== "http")) {
+    throw new Error("OAuth request origin is unavailable");
+  }
+  const origin = new URL(`${protocol}://${host}`);
+  if (origin.username || origin.password) throw new Error("OAuth request host is invalid");
+  return origin.origin;
+}
+
+function getOAuthStateCookie(req: Request): string | undefined {
+  return req.headers.cookie
+    ? parseCookieHeader(req.headers.cookie)[OAUTH_STATE_COOKIE_NAME]
+    : undefined;
+}
+
+function clearOAuthStateCookie(req: Request, res: Response) {
+  res.clearCookie(OAUTH_STATE_COOKIE_NAME, {
+    httpOnly: true,
+    path: "/",
+    sameSite: "lax",
+    secure: getSessionCookieOptions(req).secure,
+  });
 }
 
 async function syncUser(userInfo: {
@@ -65,12 +102,49 @@ function buildUserResponse(
 }
 
 export function registerOAuthRoutes(app: Express) {
+  app.post("/api/oauth/start", (req: Request, res: Response) => {
+    try {
+      if (!ENV.appId || !ENV.oAuthPortalUrl) {
+        res.status(503).json({ error: "OAuth login is not configured" });
+        return;
+      }
+      const redirectUri = `${getRequestOrigin(req)}/api/oauth/callback`;
+      const state = createOAuthState(redirectUri);
+      const authorizationUrl = buildOAuthAuthorizationUrl({
+        portalUrl: ENV.oAuthPortalUrl,
+        appId: ENV.appId,
+        redirectUri,
+        state,
+      });
+      res.set("Cache-Control", "no-store");
+      res.cookie(OAUTH_STATE_COOKIE_NAME, state, {
+        httpOnly: true,
+        path: "/",
+        sameSite: "lax",
+        secure: getSessionCookieOptions(req).secure,
+        maxAge: OAUTH_STATE_MAX_AGE_MS,
+      });
+      res.json({ authorizationUrl });
+    } catch {
+      console.error("[OAuth] Start failed");
+      res.status(500).json({ error: "Could not start Manus sign-in" });
+    }
+  });
+
   app.get("/api/oauth/callback", async (req: Request, res: Response) => {
     const code = getQueryParam(req, "code");
     const state = getQueryParam(req, "state");
 
     if (!code || !state) {
+      clearOAuthStateCookie(req, res);
       res.status(400).json({ error: "code and state are required" });
+      return;
+    }
+
+    const storedState = getOAuthStateCookie(req);
+    clearOAuthStateCookie(req, res);
+    if (!storedState || storedState !== state) {
+      res.status(400).json({ error: "Invalid OAuth state" });
       return;
     }
 

@@ -29,7 +29,7 @@ const schemeFromBundleId = `manus${timestamp}`;
 const env = {
   // App branding - update these values directly (do not use env vars)
   appName: "مصروفي",
-  appSlug: "masrofy3",
+  appSlug: "msrofy",
   scheme: schemeFromBundleId,
   iosBundleId: bundleId,
   androidPackage: bundleId,
@@ -53,15 +53,23 @@ const publicRuntime = {
     process.env.VITE_APP_ID ??
     process.env.EXPO_PUBLIC_APP_ID ??
     "",
-  apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? "",
+  apiBaseUrl:
+    process.env.EXPO_PUBLIC_API_BASE_URL ??
+    "https://masrofy3-ndhijwex.manus.space",
 };
 
 const config: ExpoConfig & { logoUrl: string } = {
   logoUrl: "https://files.manuscdn.com/user_upload_by_module/session_file/310519663786239181/cQpjiGCvumNhgCsn.png",
+  owner: "elzoz12s-team",
   name: env.appName,
   slug: env.appSlug,
-  version: "1.1.0",
-  extra: publicRuntime,
+  version: "1.0.7",
+  extra: {
+    ...publicRuntime,
+    eas: {
+      projectId: "2468de3f-8887-4bc1-9f28-2791032d77aa",
+    },
+  },
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: env.scheme,
@@ -74,7 +82,7 @@ const config: ExpoConfig & { logoUrl: string } = {
       }
   },
   android: {
-    versionCode: 2,
+    versionCode: 7,
     adaptiveIcon: {
       backgroundColor: "#F7F5EF",
       foregroundImage: "./assets/images/android-icon-foreground.png",
@@ -113,6 +121,14 @@ const config: ExpoConfig & { logoUrl: string } = {
     "expo-router",
     "expo-sqlite",
     "./plugins/with-notification-listener",
+    "./plugins/with-receipt-ocr",
+    [
+      "expo-image-picker",
+      {
+        cameraPermission: "اسمح لمصروفي باستخدام الكاميرا لتصوير إيصالات الشراء.",
+        photosPermission: "اسمح لمصروفي باختيار صورة إيصال من صورك.",
+      },
+    ],
     [
       "expo-splash-screen",
       {

@@ -13,6 +13,8 @@ import { useFocusEffect, useRouter } from "expo-router";
 import FlexibleSources from "@/components/FlexibleSources";
 import {
   getNotificationAccessEnabled,
+  getListenerConnected,
+  openAppBatterySettings,
   openNotificationAccessSettings,
 } from "@/lib/notification-bridge";
 const C = {
@@ -38,6 +40,7 @@ function hasNativeListener(): boolean {
 export default function SettingsScreen() {
   const router = useRouter();
   const [enabled, setEnabled] = useState(false);
+  const [listenerConnected, setListenerConnected] = useState(false);
   const [loading, setLoading] = useState(true);
   const [bridgeAvailable, setBridgeAvailable] = useState(false);
   const supported = Platform.OS === "android";
@@ -48,8 +51,9 @@ export default function SettingsScreen() {
       setBridgeAvailable(available);
       if (available) {
         setEnabled(await getNotificationAccessEnabled());
+        setListenerConnected(await getListenerConnected());
       }
-      else setEnabled(false);
+      else { setEnabled(false); setListenerConnected(false); }
     } finally {
       setLoading(false);
     }
@@ -151,6 +155,12 @@ export default function SettingsScreen() {
                 هتفتح إعدادات أندرويد. فعّل «مصروفي» من الوصول إلى الإشعارات ثم
                 ارجع للتطبيق.
               </Text>
+              <Text style={s.permissionFoot}>حالة الخدمة: {listenerConnected ? "متصلة" : enabled ? "الصلاحية مفعّلة؛ قد تحتاج الخدمة لحظات لتتصل" : "غير متصلة"}. الاتصال غير المتصل لا يعني أن الصلاحية مرفوضة.</Text>
+              <TouchableOpacity onPress={() => void openAppBatterySettings()} style={s.permissionButton}>
+                <Ionicons name="battery-half-outline" size={18} color="#fff" />
+                <Text style={s.permissionText}>إعدادات التطبيق والبطارية</Text>
+              </TouchableOpacity>
+              <Text style={s.permissionFoot}>على OnePlus/ColorOS راجع السماح بالنشاط في الخلفية والتشغيل التلقائي، واجعل تحسين البطارية غير مقيّد لمصروفي إن وُجد الخيار، ثم اقفل التطبيق في التطبيقات الحديثة. أسماء القوائم قد تختلف، وقد يعيد النظام تقييدها بعد تحديثه.</Text>
             </>
           )}
         </View>
@@ -172,7 +182,7 @@ export default function SettingsScreen() {
         </TouchableOpacity>
         <View style={s.footer}>
           <Text style={s.version}>مصروفي · دفتر شخصي أو أسري اختياري</Text>
-          <Text style={s.versionSub}>نص إشعار الدفع ورسالة SMS الأصلية لا يُحفظان</Text>
+          <Text style={s.versionSub}>نص الرسالة غير المفهومة يبقى مؤقتًا على الجهاز للمراجعة فقط</Text>
         </View>
       </ScrollView>
     </View>

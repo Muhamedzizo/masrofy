@@ -241,17 +241,17 @@ export default function FlexibleSources({
       Alert.alert("مُعرّف موجود", "هذا المرسل مُضاف من قبل.");
       return;
     }
+    const source = smsSourceId;
+    if (!source || !methods.some((method) => method.id === source)) {
+      Alert.alert("اختاري طريقة الدفع", "اربطي هذا المرسل بطريقة الدفع نفسها المستخدمة لإشعارات التطبيق.");
+      return;
+    }
     const granted = await requestSmsPermission();
     if (!granted) {
       Alert.alert(
         "لم يُمنح إذن SMS",
         "لم يتم تفعيل مصدر الرسائل. على ColorOS قد تحتاج السماح بالإعدادات المقيدة للتطبيق يدويًا ثم المحاولة مرة أخرى.",
       );
-      return;
-    }
-    const source = smsSourceId;
-    if (!source || !methods.some((method) => method.id === source)) {
-      Alert.alert("اختاري طريقة الدفع", "اربطي هذا المرسل بطريقة الدفع نفسها المستخدمة لإشعارات التطبيق.");
       return;
     }
     try {
@@ -396,7 +396,9 @@ export default function FlexibleSources({
         <TouchableOpacity style={s.primaryButton} onPress={() => void addSmsSource()} disabled={!bridgeAvailable}>
           <Text style={s.primaryText}>إضافة مرسل SMS وطلب الإذن</Text>
         </TouchableOpacity>
-        <Text style={s.warning}>الإذن حساس. لن يقرأ مصروفي سجل الرسائل القديم، ولن يحفظ نص الرسالة أو يرسله؛ سيحلل الرسائل الجديدة فقط محليًا. قد تخضع صلاحية SMS لمراجعة Google Play.</Text>
+        <Text style={s.warning}>
+          الإذن حساس: لا يقرأ مصروفي الرسائل القديمة. نص الرسائل الجديدة من المرسلين المختارين يُحلل على الجهاز؛ وإذا لم يفهم رسالة، تبقى مؤقتًا هنا حتى تصنيفها أو تجاهلها. قد تظهر أيضًا رسائل خدمة أو رموز من المرسل؛ تجاهل غير المالي منها. تُنظّف الرسائل الأقدم من 30 يومًا عند فتح صندوق المراجعة أو وصول رسالة جديدة. لا يُرسل نصها للخادم. قد تخضع صلاحية SMS لمراجعة Google Play.
+        </Text>
       </View>
 
       <View style={s.section}>
