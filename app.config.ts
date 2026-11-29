@@ -82,7 +82,7 @@ const config: ExpoConfig & { logoUrl: string } = {
       }
   },
   android: {
-    versionCode: 7,
+    versionCode: 8,
     adaptiveIcon: {
       backgroundColor: "#F7F5EF",
       foregroundImage: "./assets/images/android-icon-foreground.png",
