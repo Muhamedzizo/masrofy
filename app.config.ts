@@ -56,6 +56,9 @@ const publicRuntime = {
   apiBaseUrl:
     process.env.EXPO_PUBLIC_API_BASE_URL ??
     "https://masrofy3-ndhijwex.manus.space",
+  updateManifestUrl:
+    process.env.EXPO_PUBLIC_UPDATE_MANIFEST_URL ??
+    "https://muhamedzizo.github.io/masrofy/latest.json",
 };
 
 const config: ExpoConfig & { logoUrl: string } = {
@@ -82,7 +85,7 @@ const config: ExpoConfig & { logoUrl: string } = {
       }
   },
   android: {
-    versionCode: 8,
+    versionCode: 9,
     adaptiveIcon: {
       backgroundColor: "#F7F5EF",
       foregroundImage: "./assets/images/android-icon-foreground.png",
