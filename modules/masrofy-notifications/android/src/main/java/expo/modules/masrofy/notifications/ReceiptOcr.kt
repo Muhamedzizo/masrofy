@@ -74,7 +74,7 @@ internal object ReceiptOcr {
     }
   }
 
-  private fun scan(engine: TessBaseAPI, bitmap: Bitmap, mode: TessBaseAPI.PageSegMode): String? {
+  private fun scan(engine: TessBaseAPI, bitmap: Bitmap, mode: Int): String? {
     engine.setPageSegMode(mode)
     engine.setImage(bitmap)
     return engine.getUTF8Text()?.takeIf(String::isNotBlank)
