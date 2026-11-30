@@ -23,7 +23,7 @@ import {
 import { parseAmountToPiasters } from "@/lib/money";
 import { loadExpenseCategories, loadPaymentMethods } from "@/lib/personalization";
 import { recognizeReceipt } from "@/lib/notification-bridge";
-import { extractReceiptTotal } from "@/lib/receipt-total";
+import { extractReceiptAmounts, extractReceiptAmountSuggestion } from "@/lib/receipt-extractor";
 const C = {
   paper: "#F7F5EF",
   green: "#0F766E",
@@ -163,14 +163,21 @@ export default function AddExpenseScreen() {
       if (result.canceled || !result.assets[0]?.uri) return;
       setScanningReceipt(true);
       const recognizedText = await recognizeReceipt(result.assets[0].uri);
-      const totalPiasters = extractReceiptTotal(recognizedText);
-      if (!totalPiasters) {
-        setError("ما لقيناش إجمالي واضح في الإيصال. اكتب المبلغ يدويًا أو جرّب صورة أوضح.");
+      const extracted = extractReceiptAmounts(recognizedText);
+      const suggestedAmount = extractReceiptAmountSuggestion(recognizedText);
+      if (!suggestedAmount) {
+        setError("ما لقيناش مبلغ واضح. جرّب تصوير الإيصال مستقيمًا وبإضاءة أوضح، أو اكتب المبلغ يدويًا.");
         return;
       }
-      setAmount((totalPiasters / 100).toFixed(2));
+      setAmount((suggestedAmount / 100).toFixed(2));
       setDescription((current) => current.trim() || "مشتريات من إيصال");
-      setReceiptNotice("راجع المبلغ المستخرج وعدّله لو محتاج قبل تسجيل المصروف.");
+      const money = (value: number) => (value / 100).toFixed(2);
+      const detected = [
+        extracted.totalPiasters !== null ? `الإجمالي ${money(extracted.totalPiasters)}` : "",
+        extracted.amountDuePiasters !== null ? `المطلوب ${money(extracted.amountDuePiasters)}` : "",
+        extracted.amountPaidPiasters !== null ? `المدفوع ${money(extracted.amountPaidPiasters)}` : "",
+      ].filter(Boolean);
+      setReceiptNotice(`اتقرت بيانات الإيصال محليًا: ${detected.join(" · ")}. راجع المبلغ قبل التسجيل.`);
     } catch (scanError) {
       setError(scanError instanceof Error ? scanError.message : "تعذر قراءة الإيصال. اكتب المبلغ يدويًا.");
     } finally {

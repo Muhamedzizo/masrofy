@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractReceiptTotal } from "../lib/receipt-total";
+import { extractReceiptAmounts, extractReceiptAmountSuggestion } from "../lib/receipt-extractor";
 
 describe("extractReceiptTotal", () => {
   it("prefers a labeled grand total over subtotal and tax", () => {
@@ -31,5 +32,55 @@ describe("extractReceiptTotal", () => {
   });
   it("returns null instead of guessing when the only amount is a balance", () => {
     expect(extractReceiptTotal("الرصيد المتبقي 500 جنيه")).toBeNull();
+  });
+});
+
+describe("extractReceiptAmounts", () => {
+  it("extracts Arabic total, due, and paid amounts, including Arabic-Indic digits", () => {
+    expect(extractReceiptAmounts("الإجمالي ٢٤٥٫٠٠ ج.م\nالمطلوب\n٢٤٥٫٠٠\nالمدفوع ٢٤٥٫٠٠")).toEqual({
+      totalPiasters: 24500,
+      amountDuePiasters: 24500,
+      amountPaidPiasters: 24500,
+    });
+  });
+
+  it("distinguishes total due and amount paid from subtotal, tax, and change", () => {
+    const text = "Subtotal: 300.00\nTotal Due: 245.00\nAmount Paid: 250.00\nChange: 5.00";
+    expect(extractReceiptAmounts(text)).toEqual({
+      totalPiasters: null,
+      amountDuePiasters: 24500,
+      amountPaidPiasters: 25000,
+    });
+    expect(extractReceiptAmountSuggestion(text)).toBe(24500);
+  });
+
+  it("recognizes a grand total and uses it when no due or paid amount is present", () => {
+    const text = "Grand Total: EGP 1,245.50";
+    expect(extractReceiptAmounts(text)).toEqual({
+      totalPiasters: 124550,
+      amountDuePiasters: null,
+      amountPaidPiasters: null,
+    });
+    expect(extractReceiptAmountSuggestion(text)).toBe(124550);
+  });
+
+  it("parses comma-decimal and dot-grouped money formats", () => {
+    expect(extractReceiptAmounts("Total 1.245,50\nPaid 1,200.50")).toEqual({
+      totalPiasters: 124550,
+      amountDuePiasters: null,
+      amountPaidPiasters: 120050,
+    });
+  });
+
+  it("does not confuse total item quantity with the receipt total", () => {
+    expect(extractReceiptAmountSuggestion("إجمالي الكميات 7\nالإجمالي 245\nالمطلوب 245\nالمدفوع 245")).toBe(24500);
+  });
+
+  it("does not guess a receipt amount from unlabeled item amounts", () => {
+    expect(extractReceiptAmounts("Coffee 80.00\nWater 20.00")).toEqual({
+      totalPiasters: null,
+      amountDuePiasters: null,
+      amountPaidPiasters: null,
+    });
   });
 });
