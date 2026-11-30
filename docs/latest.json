@@ -1,8 +1,8 @@
 {
-  "version": "1.0.7",
-  "versionCode": 9,
-  "releaseNotes": "تحسين قراءة الفواتير بالكاميرا (OCR) لاستخراج المبلغ بشكل أدق. باقي الميزات كما هي، والتثبيت بموافقتك عبر Android.",
+  "version": "1.0.9",
+  "versionCode": 11,
+  "releaseNotes": "تحسين قراءة إجمالي الفاتورة بالكاميرا (OCR) ليختار الإجمالي النهائي مش إجمالي صنف. إعلان صغير واحد غير مزعج أسفل سجل العمليات. عدّاد استخدام مجهول وشاشة «ابعت رأيك» (الخصوصية موضحة في الإعدادات).",
   "downloadUrl": "https://github.com/Muhamedzizo/masrofy/releases/latest/download/masrofy.apk",
   "platform": "android",
-  "publishedAt": "2026-11-30"
+  "publishedAt": "2026-12-01"
 }
