@@ -12,6 +12,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { DEFAULT_CATEGORIES, getCategory } from "@/lib/categories";
+import { AdBanner } from "@/components/ad-banner";
 import { deleteExpense, Expense, listExpenses } from "@/lib/expense-db";
 import {
   getPaymentMethodLabel,
@@ -268,6 +269,7 @@ export default function TransactionsScreen() {
           )}
         </View>
         <Text style={s.privacy}>السجل محفوظ محليًا على جهازك · لا مزامنة</Text>
+        <AdBanner />
       </ScrollView>
     </View>
   );

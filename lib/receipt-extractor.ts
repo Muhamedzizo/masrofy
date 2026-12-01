@@ -96,7 +96,10 @@ function findMatches(lines: string[], kind: AmountKind): Match[] {
     const strong = netLabel ? 6 : /grand\s+total|final\s+(?:total|amount)|amount\s+due|total\s+due|amount\s+paid|اجمالي|المجموع|الاجمالي|المطلوب|المستحق|المدفوع|المسدد/i.test(line) ? 4 : 2;
     matches.push({ value, index, score: strong });
   });
-  return matches.sort((a, b) => b.score - a.score || b.index - a.index);
+  // Highest score wins. On a tie, prefer the larger amount: a per-item "total" column is always
+  // smaller than the grand total, so it can no longer win just because it is printed later.
+  // Net-amount lines have a higher score, so a legitimately smaller net amount still wins.
+  return matches.sort((a, b) => b.score - a.score || b.value - a.value || b.index - a.index);
 }
 
 export function extractReceiptAmounts(text: string): ReceiptAmounts {

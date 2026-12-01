@@ -35,6 +35,15 @@ describe("extractReceiptTotal", () => {
   });
 });
 
+describe("item totals vs grand total", () => {
+  it("does not pick a later per-item total over the invoice grand total", () => {
+    expect(extractReceiptTotal("إجمالي الفاتورة 245.00\nصنف 1 الإجمالي 45.00\nصنف 2 الإجمالي 20.00")).toBe(24500);
+  });
+  it("picks the larger total on a tie between item and grand total", () => {
+    expect(extractReceiptTotal("Total 245.00\nItem A Total 45.00")).toBe(24500);
+  });
+});
+
 describe("extractReceiptAmounts", () => {
   it("extracts Arabic total, due, and paid amounts, including Arabic-Indic digits", () => {
     expect(extractReceiptAmounts("الإجمالي ٢٤٥٫٠٠ ج.م\nالمطلوب\n٢٤٥٫٠٠\nالمدفوع ٢٤٥٫٠٠")).toEqual({

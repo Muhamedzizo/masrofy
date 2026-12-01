@@ -10,11 +10,13 @@ import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { trpc, createTRPCClient } from "@/lib/trpc";
 import { useAppUpdateCheck } from "@/lib/use-app-update-check";
+import { useUsagePing } from "@/lib/use-usage-ping";
 
 export default function RootLayout() {
   const [queryClient] = useState(() => new QueryClient());
   const [trpcClient] = useState(() => createTRPCClient());
   useAppUpdateCheck();
+  useUsagePing();
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: "#F7F5EF" }}>
       <trpc.Provider client={trpcClient} queryClient={queryClient}>

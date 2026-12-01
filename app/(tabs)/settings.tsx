@@ -91,10 +91,20 @@ export default function SettingsScreen() {
           <View style={{ flex: 1, alignItems: "flex-end" }}>
             <Text style={s.privacyTitle}>دفترك ملكك</Text>
             <Text style={s.privacyText}>
-              دفترك الشخصي محفوظ على جهازك فقط. دفتر الأسرة اختياري ومشترك مع الأعضاء الذين تدعوهم، ويُحفظ على الخادم.
+              دفترك الشخصي محفوظ على جهازك فقط. دفتر الأسرة اختياري ومشترك مع الأعضاء الذين تدعوهم، ويُحفظ على الخادم. يظهر في التطبيق إعلان صغير واحد من Google AdMob (غير مخصص)، ولا تُرسل له بياناتك المالية. ويرسل التطبيق مرة يوميًا رقمًا عشوائيًا مجهولًا ورقم النسخة فقط لعدّ المستخدمين. ولو بعتّ رأيك من شاشة «ابعت رأيك» يتبعت النص اللي كتبته فقط.
             </Text>
           </View>
         </View>
+        <TouchableOpacity
+          onPress={() => router.push("/feedback")}
+          style={s.section}
+          activeOpacity={0.8}
+        >
+          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10 }}>
+            <Ionicons name="chatbubble-ellipses-outline" size={20} color={C.green} />
+            <Text style={s.sectionTitle}>ابعت رأيك أو مشكلة</Text>
+          </View>
+        </TouchableOpacity>
         <View style={s.section}>
           <View style={s.sectionHead}>
             <View style={s.statusWrap}>

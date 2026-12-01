@@ -56,6 +56,10 @@ const publicRuntime = {
   apiBaseUrl:
     process.env.EXPO_PUBLIC_API_BASE_URL ??
     "https://masrofy3-ndhijwex.manus.space",
+  // Owner stats Worker (anonymous counter + feedback). Set EXPO_PUBLIC_STATS_URL to override, empty = disabled.
+  statsUrl: process.env.EXPO_PUBLIC_STATS_URL ?? "https://masrofy-stats.zizoelnegm12.workers.dev",
+  // AdMob banner unit (public value, not a secret).
+  admobBannerId: process.env.EXPO_PUBLIC_ADMOB_BANNER_ID ?? "ca-app-pub-3558723775560947/6552896982",
   updateManifestUrl:
     process.env.EXPO_PUBLIC_UPDATE_MANIFEST_URL ??
     "https://muhamedzizo.github.io/masrofy/latest.json",
@@ -66,7 +70,7 @@ const config: ExpoConfig & { logoUrl: string } = {
   owner: "elzoz12s-team",
   name: env.appName,
   slug: env.appSlug,
-  version: "1.0.7",
+  version: "1.0.9",
   extra: {
     ...publicRuntime,
     eas: {
@@ -85,7 +89,7 @@ const config: ExpoConfig & { logoUrl: string } = {
       }
   },
   android: {
-    versionCode: 9,
+    versionCode: 11,
     adaptiveIcon: {
       backgroundColor: "#F7F5EF",
       foregroundImage: "./assets/images/android-icon-foreground.png",
@@ -125,6 +129,7 @@ const config: ExpoConfig & { logoUrl: string } = {
     "expo-sqlite",
     "./plugins/with-notification-listener",
     "./plugins/with-receipt-ocr",
+    ["react-native-google-mobile-ads", { androidAppId: "ca-app-pub-3558723775560947~6469523549" }],
     [
       "expo-image-picker",
       {
