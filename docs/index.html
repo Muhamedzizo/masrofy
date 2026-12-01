@@ -25,7 +25,7 @@
           <a class="download-button" id="download-button" href="https://expo.dev/artifacts/eas/vGiNb_RlBVwuAz3ADM6yxXlzpc63zP9CoZ6ZDHIFLnk.apk" download>
             <span class="download-icon" aria-hidden="true">↓</span><span><strong>نزّل التطبيق مجانًا</strong><small id="download-caption">ملف Android APK · جاري قراءة الإصدار</small></span><span class="button-arrow" aria-hidden="true">←</span>
           </a>
-          <div class="hero-meta"><span><b>✓</b> مجاني</span><span><b>✓</b> Android</span><span><b>✓</b> بدون متجر</span></div>
+          <div class="hero-meta"><span><b>✓</b> مجاني</span><span><b>✓</b> Android</span><span><b>✓</b> بدون متجر</span><span id="download-count" hidden><b>↓</b> <span id="download-count-num"></span> تنزيل</span></div>
         </div>
         <div class="hero-art" aria-label="أيقونة تطبيق مصروفي">
           <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
@@ -45,12 +45,21 @@
         <article class="feature-card"><span class="feature-icon lilac">⌁</span><h3>راجع ملخصاتك</h3><p>شوف تقاريرك وملخصاتك عشان قراراتك تبقى أهدى.</p><span class="card-index">03</span></article>
       </div>
     </section>
+    <section class="shots wrap" id="screens">
+      <div class="section-heading"><span class="eyebrow dark">من جوه التطبيق</span><h2>شكل التطبيق <span>على موبايلك.</span></h2><p>الأرقام في الصور مموّهة لحماية الخصوصية.</p></div>
+      <div class="shots-row">
+        <figure class="shot"><img src="assets/shot-home.jpg" alt="الشاشة الرئيسية في مصروفي: إجمالي المصروفات والرصيد المتاح" width="380" height="742" loading="lazy"><figcaption>الرئيسية</figcaption></figure>
+        <figure class="shot"><img src="assets/shot-history.jpg" alt="سجل العمليات في مصروفي مع البحث والفلاتر" width="380" height="742" loading="lazy"><figcaption>سجل العمليات</figcaption></figure>
+        <figure class="shot"><img src="assets/shot-assistant.jpg" alt="المساعد المصروفي: اسأل عن مصروفاتك أو اكتب عملية جديدة" width="380" height="742" loading="lazy"><figcaption>المساعد</figcaption></figure>
+        <figure class="shot"><img src="assets/shot-family.jpg" alt="دفتر الأسرة في مصروفي" width="380" height="742" loading="lazy"><figcaption>دفتر الأسرة</figcaption></figure>
+      </div>
+    </section>
     <section class="install-section" id="install"><div class="wrap install-wrap">
       <div><span class="eyebrow dark">في دقيقتين تكون جاهز</span><h2>نزّل. ثبّت. <span>وابدأ.</span></h2><p class="install-intro">التطبيق بيتوزع مباشرة كملف APK، فالتثبيت أول مرة محتاج موافقتك على التثبيت من مصدر خارجي.</p></div>
       <ol class="steps"><li><span>١</span><div><b>نزّل ملف APK</b><p>اضغط زر التحميل وانتظر اكتمال الملف.</p></div></li><li><span>٢</span><div><b>اسمح بالتثبيت من هذا المصدر</b><p>لو Android طلب إذن، افتح الإعدادات واسمح للمتصفح أو مدير الملفات بالتثبيت.</p></div></li><li><span>٣</span><div><b>ثبّت وافتح مصروفي</b><p>اضغط «تثبيت» ثم افتح التطبيق وابدأ استخدامه.</p></div></li></ol>
       <p class="safety-note"><span>ⓘ</span> Android هيطلب موافقتك عند تثبيت التحديث. التطبيق مش بيحدّث نفسه أو يثبت APK من غير إذنك.</p>
     </div></section>
-    <section class="version-section wrap"><div class="version-card"><div><span class="eyebrow dark">أحدث نسخة</span><h2 id="version-name">مصروفي <span>1.0.7</span></h2><p id="release-notes">تحسينات واستقرار أفضل لتجربة مصروفي.</p></div><div class="version-stamp"><span class="live-dot"></span><span id="version-status">الإصدار متاح للتنزيل</span><small id="build-number">Android · APK</small></div></div></section>
+    <section class="version-section wrap"><div class="version-card"><div><span class="eyebrow dark">أحدث نسخة</span><h2 id="version-name">مصروفي <span>…</span></h2><p id="release-notes">جاري قراءة تفاصيل أحدث نسخة…</p></div><div class="version-stamp"><span class="live-dot"></span><span id="version-status">الإصدار متاح للتنزيل</span><small id="build-number">Android · APK</small></div></div></section>
   </main>
   <footer class="footer"><div class="wrap footer-inner"><a class="brand footer-brand" href="#top"><img src="assets/masrofy-icon.png" alt=""><span>مصروفي</span></a><span>خطوة صغيرة… ووضوح أكتر لفلوسك.</span><a href="#top" class="back-top">فوق ↑</a></div></footer>
 </body>
